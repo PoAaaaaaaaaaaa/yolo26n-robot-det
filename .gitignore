@@ -1,0 +1,8 @@
+*.pt
+runs/
+export/
+dataset/
+deliver/
+deliverables.zip
+__pycache__/
+*.pyc

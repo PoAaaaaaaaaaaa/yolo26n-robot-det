@@ -1,0 +1,154 @@
+name: train-yolo26n-ncnn
+
+# 手动触发：训练 YOLO26n → 验证 → 导出 NCNN → 上传产物
+on:
+  workflow_dispatch:
+    inputs:
+      epochs:
+        description: '训练轮数'
+        default: '20'
+        required: true
+      imgsz:
+        description: '训练分辨率'
+        default: '640'
+        required: true
+      batch:
+        description: 'batch size'
+        default: '16'
+        required: true
+      time_hours:
+        description: '时间上限（小时），到时优雅停止并导出'
+        default: '5.0'
+        required: true
+      dataset_url:
+        description: '数据集 zip 直链（留空用仓库默认 release 资产）'
+        default: ''
+        required: false
+
+concurrency:
+  group: train-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Show runner
+        run: |
+          nproc
+          free -g
+          df -h /
+
+      - name: Install PyTorch (CPU)
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Install ultralytics + export deps
+        run: |
+          pip install "ultralytics==8.4.220" onnx onnxruntime onnxsim pnnx
+
+      - name: Download dataset
+        env:
+          DATASET_URL: ${{ inputs.dataset_url }}
+        run: |
+          set -euo pipefail
+          URL="${DATASET_URL:-https://github.com/${{ github.repository }}/releases/download/dataset-v1/dataset.zip}"
+          echo "fetching $URL"
+          curl -L --retry 5 --retry-delay 3 -o /tmp/dataset.zip "$URL"
+          ls -la /tmp/dataset.zip
+          rm -rf dataset && mkdir -p dataset
+          unzip -q -o /tmp/dataset.zip -d dataset
+          # data.yaml 里的 path 必须指向 runner 上的绝对路径，否则 ultralytics
+          # 会把它当相对 datasets_dir 处理，导致 "Dataset not found"
+          python - <<'PY'
+          import pathlib, yaml
+          p = pathlib.Path('dataset/data.yaml')
+          d = yaml.safe_load(p.read_text())
+          d['path'] = str(pathlib.Path('dataset').resolve())
+          p.write_text(yaml.safe_dump(d, sort_keys=False))
+          print(p.read_text())
+          PY
+          echo "train imgs: $(ls dataset/images/train | wc -l)"
+          echo "val   imgs: $(ls dataset/images/val | wc -l)"
+          echo "labels    : $(ls dataset/labels/train dataset/labels/val | wc -l)"
+
+      - name: Pretrained weights
+        run: |
+          test -f yolo26n.pt || curl -L -o yolo26n.pt \
+            https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26n.pt
+          ls -la yolo26n.pt
+
+      - name: Train
+        env:
+          EPOCHS: ${{ inputs.epochs }}
+          IMGSZ: ${{ inputs.imgsz }}
+          BATCH: ${{ inputs.batch }}
+          TIME_HOURS: ${{ inputs.time_hours }}
+        run: |
+          python scripts/train.py \
+            --epochs "$EPOCHS" --imgsz "$IMGSZ" --batch "$BATCH" --time-hours "$TIME_HOURS"
+
+      - name: Validate best weights
+        run: |
+          python scripts/validate.py --weights runs/detect/train/weights/best.pt \
+            --data dataset/data.yaml --imgsz ${{ inputs.imgsz }} | tee val_summary.txt
+
+      - name: Export NCNN
+        run: |
+          python scripts/export_ncnn.py --weights runs/detect/train/weights/best.pt \
+            --imgsz ${{ inputs.imgsz }} --out export
+
+      - name: Pack deliverables
+        run: |
+          set -euo pipefail
+          mkdir -p deliver
+          cp -r export/ncnn_model_ncnn_model deliver/ncnn || true
+          cp runs/detect/train/weights/best.pt deliver/yolo26n_robot_best.pt
+          cp runs/detect/train/results.csv deliver/results.csv || true
+          cp val_summary.txt deliver/val_summary.txt
+          cat > deliver/README.txt <<'EOF'
+YOLO26n robot detector - NCNN export
+class: 0 = robot
+NCNN input: 1x3x640x640 (or trained imgsz), output normalized
+postprocess: ultralytics YOLO26 end2end head, no NMS needed (end2end=True)
+EOF
+          (cd deliver && zip -qr ../deliverables.zip .)
+          ls -laR deliver | head -40
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: yolo26n-ncnn-${{ github.run_number }}
+          path: deliverables.zip
+          retention-days: 90
+
+      - name: Upload weights to release
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="train-${{ github.run_number }}"
+          gh release create "$TAG" --title "$TAG" --notes "epochs=${{ inputs.epochs }} imgsz=${{ inputs.imgsz }}" || true
+          [ -f deliverables.zip ] && gh release upload "$TAG" deliverables.zip --clobber || true
+          [ -f runs/detect/train/weights/best.pt ] && gh release upload "$TAG" runs/detect/train/weights/best.pt --clobber || true
+          ls -la export/ncnn_model_ncnn_model 2>/dev/null || true
+
+      - name: Dump training log tail
+        if: always()
+        run: |
+          tail -60 runs/detect/train/results.csv 2>/dev/null || true

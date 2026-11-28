@@ -1,0 +1,7 @@
+# torch / torchvision 由 workflow 单独用 CPU index 装，这里只列其余依赖
+ultralytics==8.4.220
+onnx
+onnxruntime
+onnxsim
+pnnx
+pyyaml

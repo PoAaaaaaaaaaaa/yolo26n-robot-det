@@ -30,7 +30,11 @@ def main():
         'recall': float(box.mr),
         'mAP50': float(box.map50),
         'mAP50-95': float(box.map),
-        'per_class': {name: {'mAP50': float(v)} for name, v in zip(m.names.values(), box.maps)},
+        # box.maps 是 per-class mAP50-95，box.ap50 才是 per-class mAP50
+        'per_class': {
+            m.names[int(c)]: {'mAP50': float(box.ap50[j]), 'mAP50-95': float(box.ap[j])}
+            for j, c in enumerate(box.ap_class_index)
+        },
         'speed_ms': {k: float(v) for k, v in m.speed.items()},
     }
     with open(args.out, 'w') as fh:
@@ -40,7 +44,7 @@ def main():
     print(f"P={summary['precision']:.4f} R={summary['recall']:.4f} "
           f"mAP50={summary['mAP50']:.4f} mAP50-95={summary['mAP50-95']:.4f}")
     for k, v in summary['per_class'].items():
-        print(f"  {k}: mAP50={v['mAP50']:.4f}")
+        print(f"  {k}: mAP50={v['mAP50']:.4f} mAP50-95={v['mAP50-95']:.4f}")
     print(f"speed: {summary['speed_ms']}")
 
     if summary['mAP50'] < 0.5:

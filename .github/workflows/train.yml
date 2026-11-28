@@ -104,6 +104,11 @@ jobs:
             --batch "$BATCH" \
             --time-hours "$TIME_HOURS"
 
+      - name: Show training tail
+        if: always()
+        run: |
+          tail -12 runs/detect/train/results.csv 2>/dev/null || echo "no results.csv"
+
       - name: Validate
         run: |
           python scripts/validate.py \

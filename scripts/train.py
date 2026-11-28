@@ -73,19 +73,25 @@ def main():
             sys.exit(1)
         best = found[0]
 
-    # 统一落到 runs/detect/train/weights/best.pt，后续步骤直接引用这个路径
-    target_dir = os.path.join(project, args.name, 'weights')
-    os.makedirs(target_dir, exist_ok=True)
-    target = os.path.join(target_dir, 'best.pt')
-    if os.path.abspath(best) != os.path.abspath(target):
-        shutil.copy2(best, target)
-    shutil.copy2(best, 'best.pt')  # 再放一份到仓库根，最稳的引用点
+    def safe_copy(src, dst):
+        """同一个文件时 shutil 会抛 SameFileError，这里直接跳过。"""
+        dst = os.path.abspath(dst)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        if os.path.exists(dst) and os.path.samefile(src, dst):
+            return dst
+        shutil.copy2(src, dst)
+        return dst
+
+    # 统一落到 runs/detect/train/weights/best.pt 与仓库根 best.pt
+    target = safe_copy(best, os.path.join(project, args.name, 'weights', 'best.pt'))
+    safe_copy(best, 'best.pt')
 
     csv_src = os.path.join(save_dir, 'results.csv')
     if os.path.exists(csv_src):
-        os.makedirs(os.path.dirname(os.path.abspath(f'{project}/{args.name}/results.csv')),
-                    exist_ok=True)
-        shutil.copy2(csv_src, os.path.join(project, args.name, 'results.csv'))
+        safe_copy(csv_src, os.path.join(project, args.name, 'results.csv'))
+    png_src = os.path.join(save_dir, 'results.png')
+    if os.path.exists(png_src):
+        safe_copy(png_src, os.path.join(project, args.name, 'results.png'))
 
     print(f'BEST_WEIGHTS {os.path.abspath(target)} size={os.path.getsize(target)}')
 

@@ -8,7 +8,7 @@ on:
     inputs:
       epochs:
         description: '训练轮数'
-        default: '15'
+        default: '80'
         required: true
       imgsz:
         description: '训练分辨率'
@@ -20,7 +20,7 @@ on:
         required: true
       time_hours:
         description: '时间上限（小时），到时在 epoch 边界停止并导出'
-        default: '4.5'
+        default: '5.0'
         required: true
       dataset_url:
         description: '数据集 zip 直链（留空用默认 release 资产）'
@@ -107,14 +107,14 @@ jobs:
       - name: Validate
         run: |
           python scripts/validate.py \
-            --weights runs/detect/train/weights/best.pt \
+            --weights best.pt \
             --data dataset/data.yaml \
             --imgsz ${{ inputs.imgsz }} | tee val_summary.txt
 
       - name: Export NCNN
         run: |
           python scripts/export_ncnn.py \
-            --weights runs/detect/train/weights/best.pt \
+            --weights best.pt \
             --imgsz ${{ inputs.imgsz }} \
             --out export
 
@@ -123,8 +123,9 @@ jobs:
           set -euo pipefail
           mkdir -p deliver
           cp -r export/ncnn_model_ncnn_model deliver/ncnn
-          cp runs/detect/train/weights/best.pt deliver/yolo26n_robot_best.pt
+          cp best.pt deliver/yolo26n_robot_best.pt
           cp runs/detect/train/results.csv deliver/results.csv || true
+          cp runs/detect/train/results.png deliver/results.png || true
           cp val_summary.txt deliver/val_summary.txt
           cp val_metrics.json deliver/val_metrics.json || true
           printf '%s\n' \
@@ -152,7 +153,7 @@ jobs:
           TAG="train-${{ github.run_number }}"
           gh release create "$TAG" --title "$TAG" \
             --notes "epochs=${{ inputs.epochs }} imgsz=${{ inputs.imgsz }} batch=${{ inputs.batch }}" || true
-          for f in deliverables.zip runs/detect/train/weights/best.pt; do
+          for f in deliverables.zip best.pt; do
             if [ -f "$f" ]; then
               gh release upload "$TAG" "$f" --clobber || echo "upload failed: $f"
             fi

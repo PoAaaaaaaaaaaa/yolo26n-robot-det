@@ -86,3 +86,27 @@ python scripts/export_ncnn.py --weights runs/detect/train/weights/best.pt --imgs
 ## 许可
 
 数据集来自游戏录屏，仅用于目标检测研究/个人项目。YOLO26 与 ultralytics 为 AGPL-3.0。
+
+## 已完成的训练与导出
+
+跑在 GitHub Actions `ubuntu-latest`（4 vCPU / 16 GB，纯 CPU），111 轮后早停
+（`patience=30`，最佳约第 23 轮），耗时 1.81 小时。
+
+| 模型 | P | R | mAP50 | mAP50-95 |
+|------|---|---|-------|----------|
+| best.pt (torch CPU) | 0.836 | 0.657 | 0.755 | 0.542 |
+| NCNN fp32 | 0.854 | 0.625 | 0.748 | 0.539 |
+
+NCNN 产物在 `deliver/yolo26n_robot_ncnn_model/`：
+
+```
+model.ncnn.param   26,392 B
+model.ncnn.bin  9,660,148 B
+metadata.yaml
+```
+
+输入 `1×3×640×640` RGB `/255`，输出节点 `out0` 形状 `(5, 8400)`，
+`end2end: false` 需要自己 NMS。推理脚本见 `deliver/scripts/`。
+
+完整交付包（含 PyTorch 权重与示例图）：
+`https://github.com/PoAaaaaaaaaaaa/yolo26n-robot-det/releases/download/train-5/yolo26n_robot_ncnn.zip`

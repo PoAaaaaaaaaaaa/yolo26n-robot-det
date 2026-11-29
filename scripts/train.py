@@ -26,6 +26,7 @@ def main():
     ap.add_argument('--time-hours', type=float, default=4.5)
     ap.add_argument('--workers', type=int, default=2)
     ap.add_argument('--patience', type=int, default=30)
+    ap.add_argument('--single-cls', default='true')
     ap.add_argument('--project', default='runs/detect')
     ap.add_argument('--name', default='train')
     args = ap.parse_args()
@@ -49,7 +50,7 @@ def main():
         cos_lr=True,
         close_mosaic=10,
         cache='ram',
-        single_cls=True,
+        single_cls=str(args.single_cls).lower() in ('1', 'true', 'yes'),
         amp=False,
         plots=True,
         val=True,

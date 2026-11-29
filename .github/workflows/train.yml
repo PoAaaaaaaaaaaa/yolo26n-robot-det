@@ -26,6 +26,10 @@ on:
         description: '数据集 zip 直链（留空用默认 release 资产）'
         default: ''
         required: false
+      single_cls:
+        description: '合并成单类（true/false），多类模型填 false'
+        default: 'true'
+        required: false
 
 concurrency:
   group: train-${{ github.ref }}
@@ -97,12 +101,14 @@ jobs:
           IMGSZ: ${{ inputs.imgsz }}
           BATCH: ${{ inputs.batch }}
           TIME_HOURS: ${{ inputs.time_hours }}
+          SINGLE_CLS: ${{ inputs.single_cls }}
         run: |
           python scripts/train.py \
             --epochs "$EPOCHS" \
             --imgsz "$IMGSZ" \
             --batch "$BATCH" \
-            --time-hours "$TIME_HOURS"
+            --time-hours "$TIME_HOURS" \
+            --single-cls "$SINGLE_CLS"
 
       - name: Show training tail
         if: always()

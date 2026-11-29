@@ -47,7 +47,7 @@ def main():
     ap.add_argument('--bin', required=True)
     ap.add_argument('--video', required=True)
     ap.add_argument('--out', default='ncnn_video.mp4')
-    ap.add_argument('--imgsz', type=int, default=640)
+    ap.add_argument('--imgsz', type=int, default=384)
     ap.add_argument('--conf', type=float, default=0.30)
     ap.add_argument('--iou', type=float, default=0.45)
     ap.add_argument('--stride', type=int, default=2, help='每 N 帧推理一次，中间帧沿用上次结果')

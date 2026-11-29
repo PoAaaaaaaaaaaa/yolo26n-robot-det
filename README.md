@@ -92,20 +92,21 @@ python scripts/export_ncnn.py --weights runs/detect/train/weights/best.pt --imgs
 跑在 GitHub Actions `ubuntu-latest`（4 vCPU / 16 GB，纯 CPU），111 轮后早停
 （`patience=30`，最佳约第 23 轮），耗时 1.81 小时。
 
-| 模型 | P | R | mAP50 | mAP50-95 |
-|------|---|---|-------|----------|
-| best.pt (torch CPU) | 0.836 | 0.657 | 0.755 | 0.542 |
-| NCNN fp32 | 0.854 | 0.625 | 0.748 | 0.539 |
+| 模型 | 输入 | P | R | mAP50 | mAP50-95 | 单帧 |
+|------|------|---|---|-------|----------|------|
+| best.pt (torch CPU) | 640 | 0.836 | 0.657 | 0.755 | 0.542 | 143 ms |
+| NCNN fp32 | 640 | 0.854 | 0.625 | 0.748 | 0.539 | 53 ms |
+| NCNN fp32（交付） | 384 | 0.784 | 0.588 | 0.662 | 0.442 | 15.4 ms |
 
 NCNN 产物在 `deliver/yolo26n_robot_ncnn_model/`：
 
 ```
-model.ncnn.param   26,392 B
-model.ncnn.bin  9,660,148 B
+model.ncnn.param   26,390 B
+model.ncnn.bin  9,595,636 B
 metadata.yaml
 ```
 
-输入 `1×3×640×640` RGB `/255`，输出节点 `out0` 形状 `(5, 8400)`，
+输入 `1×3×384×384` RGB `/255`，输出节点 `out0` 形状 `(5, 3024)`，
 `end2end: false` 需要自己 NMS。推理脚本见 `deliver/scripts/`。
 
 完整交付包（含 PyTorch 权重与示例图）：

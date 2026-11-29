@@ -48,7 +48,7 @@ def main():
     ap.add_argument('--param', required=True)
     ap.add_argument('--bin', required=True)
     ap.add_argument('--source', required=True, help='图片或目录')
-    ap.add_argument('--imgsz', type=int, default=640)
+    ap.add_argument('--imgsz', type=int, default=384)
     ap.add_argument('--conf', type=float, default=0.25)
     ap.add_argument('--iou', type=float, default=0.45)
     ap.add_argument('--out', default='ncnn_out')
